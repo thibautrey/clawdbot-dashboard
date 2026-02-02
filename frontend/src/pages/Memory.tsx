@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { Brain } from 'lucide-react'
 import { fetchMemory, fetchDailyMemory } from '../services/api'
+import { MarkdownDisplay } from '../components/MarkdownDisplay'
 
 export function Memory() {
   const [memory, setMemory] = useState('')
@@ -64,10 +65,7 @@ export function Memory() {
       {/* Content */}
       {currentMemory ? (
         <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
-          <div className="prose dark:prose-invert max-w-none text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
-            {currentMemory.slice(0, 2000)}
-            {currentMemory.length > 2000 && <p className="text-slate-500 dark:text-slate-400 italic mt-4">... (truncated)</p>}
-          </div>
+          <MarkdownDisplay content={currentMemory} />
         </div>
       ) : (
         <div className="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
