@@ -341,6 +341,23 @@ app.get('/api/goals', (req, res) => {
   res.json(result);
 });
 
+// GET /api/skills/:id/content - Get full SKILL.md content
+app.get('/api/skills/:id/content', (req, res) => {
+  try {
+    const { id } = req.params;
+    const skillPath = join(WORKSPACE, 'skills', id, 'SKILL.md');
+    
+    if (!fs.existsSync(skillPath)) {
+      return res.status(404).json({ error: 'Skill not found' });
+    }
+    
+    const content = readFile(skillPath);
+    res.type('text/plain').send(content || 'No content available');
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to read skill content' });
+  }
+});
+
 // GET /api/skills - Installed skills metadata with full details
 app.get('/api/skills', (req, res) => {
   const cached = cache.get('skills');
