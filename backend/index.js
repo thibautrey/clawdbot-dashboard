@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import fs from 'fs';
 import YAML from 'js-yaml';
+import net from 'net';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -241,7 +242,20 @@ app.get('/api/health', (req, res) => {
 
 // ==================== Start Server ====================
 
-const PORT = process.env.PORT || 5173;
+async function findAvailablePort(startPort = 5174) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.listen(startPort, () => {
+      server.once('close', () => resolve(startPort));
+      server.close();
+    });
+    server.on('error', () => {
+      resolve(findAvailablePort(startPort + 1));
+    });
+  });
+}
+
+const PORT = process.env.PORT || await findAvailablePort();
 app.listen(PORT, () => {
   console.log(`🚀 Clawdbot Dashboard Backend running on http://localhost:${PORT}`);
   console.log(`📁 Workspace: ${WORKSPACE}`);
