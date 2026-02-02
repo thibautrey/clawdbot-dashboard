@@ -1,134 +1,131 @@
-# 🎨 Clawdbot Dashboard — Visual Interface for Your Workspace
+# 🚀 Clawdbot Dashboard — Quick Start
 
-A native, **mono-user visual dashboard** for Clawdbot that reads directly from your workspace files. No auth, no databases — pure filesystem integration.
+Get the dashboard running in **5 minutes**.
 
-## 🚀 Quick Start
+## Option 1: Install via ClawdHub (Easiest)
 
 ```bash
-cd /Users/thibautrey/gitRepo/clawdbot-dashboard
+clawdbot skills install clawdbot-dashboard
+```
 
-# Install dependencies (first time only)
-npm install
-cd frontend && npm install && cd ..
+Then navigate to the installed skill directory and run:
 
-# Start everything
+```bash
+npm start
+```
+
+Open **http://localhost:5173** — you're done! 🎉
+
+## Option 2: Manual Installation
+
+### Prerequisites
+- Node.js 18+
+- npm or yarn
+- Active Clawdbot installation
+
+### Steps
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/thibautrey/clawdbot-dashboard.git
+   cd clawdbot-dashboard
+   ```
+
+2. **Install dependencies**
+   ```bash
+   npm install
+   cd frontend && npm install && cd ..
+   ```
+
+3. **Start the dashboard**
+   ```bash
+   npm start
+   ```
+
+4. **Open in browser**
+   ```
+   http://localhost:5173
+   ```
+
+## 🏃 Development Mode
+
+For active development:
+
+```bash
+# Start both backend and frontend with hot reload
 npm run dev
-```
 
-**Dashboard** opens at: **http://localhost:5173**  
-**Backend API** runs at: **http://localhost:5174**
-
-## 📊 Features
-
-### Dashboard
-- **Stats Overview** — Memory size, daily logs, active skills, memory status
-- **Tips Carousel** — Daily tips and insights (next/prev navigation)
-- **Skills Preview** — Top 6 active skills from your workspace
-
-### Tasks & Scheduling
-- Reads from `HEARTBEAT.md` checklist format
-- Shows completion progress
-- Live sync with your heartbeat
-
-### Goals & Achievements
-- Track goals and progress
-- Parses from MEMORY.md sections
-- Visual progress bars
-
-### Memory Browser
-- **Long-term Memory** — Reads MEMORY.md
-- **Daily Log** — Reads `memory/YYYY-MM-DD.md` for today
-- Side-by-side view with navigation
-
-## 🏗️ Architecture
-
-```
-Backend (Express.js, port 5174)
-├── Reads from Clawdbot workspace (/Users/thibautrey/clawd/)
-├── Parses MEMORY.md, HEARTBEAT.md, daily logs
-├── Exposes REST API endpoints (/api/*)
-└── Auto-detects available ports
-
-Frontend (React + Vite, port 5173)
-├── Proxies /api/* to backend
-├── Responsive dark mode
-├── Real-time data fetching
-└── Tailwind CSS + Shadcn UI components
-```
-
-### API Endpoints
-
-| Endpoint | Data |
-|----------|------|
-| `GET /api/health` | Server status & workspace path |
-| `GET /api/stats` | Dashboard stats (memory, logs, skills) |
-| `GET /api/memory` | Long-term memory (MEMORY.md) |
-| `GET /api/daily-memory` | Today's memory log |
-| `GET /api/tips` | Tips carousel |
-| `GET /api/tasks` | Tasks from HEARTBEAT.md |
-| `GET /api/goals` | Goals (from MEMORY.md) |
-| `GET /api/skills` | Installed skills metadata |
-
-## 🎯 Data Sources
-
-Everything reads from your Clawdbot workspace (`/Users/thibautrey/clawd/`):
-
-- `MEMORY.md` — Long-term memory & goals
-- `HEARTBEAT.md` — Daily tasks/reminders
-- `memory/YYYY-MM-DD.md` — Daily logs
-- `skills/` — Installed skills metadata
-- File system stats (file counts, sizes)
-
-**Zero database.** Pure filesystem sync.
-
-## 🌙 Dark Mode
-
-Toggle in the bottom-left corner. Preference saved to browser localStorage.
-
-## 🛠️ Development
-
-### Backend Only
-```bash
+# Or run separately in two terminals:
+# Terminal 1:
 node backend/index.js
-# Runs on auto-detected port (5174+)
+
+# Terminal 2:
+cd frontend && npm run dev
 ```
 
-### Frontend Only
+## 📊 What You See
+
+Once running, you'll see:
+
+- **Dashboard** — Workspace stats, tips, memory size
+- **Analytics** — Charts and workspace health
+- **Skills Browser** — Browse all installed skills
+- **Tasks** — Heartbeat checklist + cron jobs
+- **Goals** — Your achievements
+- **Memory** — Your MEMORY.md file
+
+## 🎨 Customize
+
+Edit colors/layout in `frontend/src/App.tsx`:
+
+```tsx
+// Change sidebar colors, add pages, adjust themes
+```
+
+## 🔧 Troubleshooting
+
+**Port already in use?**
 ```bash
-cd frontend
-npm run dev
-# Runs on http://localhost:5173 (proxies /api to port 5174)
+# Check what's using port 5174 or 5173
+lsof -i :5174
+lsof -i :5173
+
+# Kill process or change ports in backend/index.js and frontend/vite.config.ts
 ```
 
-### Build for Production
-```bash
-npm run build
-# Frontend builds to frontend/dist/
+**Dashboard not connecting?**
+- Ensure backend is running on port 5174
+- Check `http://localhost:5174/api/stats` returns data
+- Check browser console for errors
+
+**Memory/HEARTBEAT files not showing?**
+- Ensure they exist in your Clawdbot workspace
+- Check workspace path in backend logs
+
+## 📱 Mobile Access
+
+The dashboard is responsive. Access from phone/tablet:
+
+```
+http://[your-computer-ip]:5173
 ```
 
-## 📝 Next Steps
+Where `[your-computer-ip]` is your machine's local IP (e.g., `192.168.1.100`).
 
-1. **Extend API** — Add more endpoints (projects, interactions, custom sections)
-2. **Auto-refresh** — Add WebSocket or polling for live updates
-3. **Sync tips** — Parse tips from MEMORY.md instead of hardcoded
-4. **Goals parsing** — Extract goals section from MEMORY.md with progress tracking
-5. **Interactions page** — List and search captured interactions
+## 🚀 Next Steps
 
-## 🤖 Integration with Clawdbot
+- Explore each page
+- Click skills to view details
+- Check Analytics for trends
+- Customize colors & layout
+- Review ROADMAP.md for upcoming features
 
-This dashboard is designed as if it were built **natively for Clawdbot**:
-- Reads Clawdbot's own files (MEMORY.md, HEARTBEAT.md, daily logs)
-- Understands Clawdbot's workspace structure
-- Syncs with your actual memory and tasks
-- No separate data model — just visualizes what Clawdbot already knows
+## 💬 Help
 
-It's a **read-mostly interface** to your workflow, not a separate system.
+- **Issues?** Open a GitHub issue
+- **Feature requests?** Discussion on GitHub
+- **Docs?** See README.md and FEATURES.md
 
 ---
 
-**Start it now:**
-```bash
-npm run dev
-```
-
-Then navigate to http://localhost:5173 🎉
+**Ready to visualize your Clawdbot workspace? Let's go!** 🚀
