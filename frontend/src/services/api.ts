@@ -1,5 +1,5 @@
 // API Client
-const API_BASE = '/api'
+const API_BASE = 'http://localhost:5174/api'
 
 export async function fetchStats() {
   const res = await fetch(`${API_BASE}/stats`)

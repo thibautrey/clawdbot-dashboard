@@ -12,7 +12,10 @@ const __dirname = dirname(__filename);
 const app = express();
 const WORKSPACE = '/Users/thibautrey/clawd';
 
-app.use(cors());
+app.use(cors({
+  origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  credentials: true
+}));
 app.use(express.json());
 
 // ==================== Utilities ====================
