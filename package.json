@@ -1,0 +1,24 @@
+{
+  "name": "clawdbot-dashboard",
+  "version": "1.0.0",
+  "description": "Native Clawdbot visual dashboard - stats, tasks, goals, tips",
+  "type": "module",
+  "main": "backend/index.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "node backend/dev-server.js",
+    "dev:frontend": "cd frontend && vite",
+    "build": "cd frontend && vite build",
+    "preview": "cd frontend && vite preview",
+    "start": "node backend/index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.1"
+  }
+}
