@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
-import { BarChart3, Brain, Zap, Book } from 'lucide-react'
-import { fetchStats, fetchTips, fetchSkills } from '../services/api'
+import { BarChart3, Brain, Zap, Book, HardDrive } from 'lucide-react'
+import { fetchStats, fetchTips, fetchSkills, fetchCacheStatus } from '../services/api'
 
 interface Stats {
   memorySize: number
@@ -22,24 +22,33 @@ interface Skill {
   title: string
 }
 
+interface CacheStatus {
+  cacheSize: number
+  cachedKeys: string[]
+  ttl: string
+}
+
 export function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null)
   const [tips, setTips] = useState<Tip[]>([])
   const [skills, setSkills] = useState<Skill[]>([])
+  const [cacheStatus, setCacheStatus] = useState<CacheStatus | null>(null)
   const [tipIndex, setTipIndex] = useState(0)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     async function load() {
       try {
-        const [s, t, sk] = await Promise.all([
+        const [s, t, sk, cs] = await Promise.all([
           fetchStats(),
           fetchTips(),
-          fetchSkills()
+          fetchSkills(),
+          fetchCacheStatus()
         ])
         setStats(s)
         setTips(t)
         setSkills(sk)
+        setCacheStatus(cs)
       } catch (e) {
         console.error('Failed to load dashboard:', e)
       } finally {
@@ -56,9 +65,20 @@ export function Dashboard() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <div>
-        <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Dashboard</h2>
-        <p className="text-slate-600 dark:text-slate-400 mt-1">Welcome back to your Clawdbot workspace</p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Dashboard</h2>
+          <p className="text-slate-600 dark:text-slate-400 mt-1">Welcome back to your Clawdbot workspace</p>
+        </div>
+        {cacheStatus && (
+          <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 px-4 py-2 rounded-lg flex items-center gap-2">
+            <HardDrive className="w-4 h-4 text-green-600 dark:text-green-400" />
+            <div className="text-sm">
+              <p className="font-semibold text-green-900 dark:text-green-200">Cache Active</p>
+              <p className="text-xs text-green-700 dark:text-green-300">{cacheStatus.cacheSize} items</p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Stats Grid */}

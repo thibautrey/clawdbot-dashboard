@@ -36,7 +36,7 @@ export async function fetchSkills() {
   return res.json()
 }
 
-export async function fetchHealth() {
-  const res = await fetch(`${API_BASE}/health`)
+export async function fetchCacheStatus() {
+  const res = await fetch(`${API_BASE}/cache-status`)
   return res.json()
 }

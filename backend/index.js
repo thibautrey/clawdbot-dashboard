@@ -6,12 +6,16 @@ import fs from 'fs';
 import YAML from 'js-yaml';
 import net from 'net';
 import { execSync } from 'child_process';
+import CacheManager from './cache.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
 const WORKSPACE = '/Users/thibautrey/clawd';
+
+// Initialize cache with 60 second TTL
+const cache = new CacheManager(60);
 
 app.use(cors({
   origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
@@ -57,8 +61,14 @@ function parseMarkdown(content) {
 
 // ==================== API Routes ====================
 
-// GET /api/stats - Dashboard stats
+// GET /api/stats - Dashboard stats with caching
 app.get('/api/stats', (req, res) => {
+  // Check cache first
+  const cached = cache.get('stats');
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   const memoryPath = join(WORKSPACE, 'MEMORY.md');
   const memory = readFile(memoryPath);
   
@@ -86,38 +96,63 @@ app.get('/api/stats', (req, res) => {
     lastMemoryUpdate: memory ? new Date(fs.statSync(memoryPath).mtime).toISOString() : null,
   };
   
+  // Cache it
+  cache.set('stats', stats);
+  
   res.json(stats);
 });
 
-// GET /api/memory - Long-term memory
+// GET /api/memory - Long-term memory with caching
 app.get('/api/memory', (req, res) => {
+  const cached = cache.get('memory');
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   const memoryPath = join(WORKSPACE, 'MEMORY.md');
   const content = readFile(memoryPath);
   
-  res.json({
+  const result = {
     content: content || '',
     exists: !!content,
     path: memoryPath,
-  });
+  };
+
+  cache.set('memory', result);
+  res.json(result);
 });
 
-// GET /api/daily-memory - Today's memory log
+// GET /api/daily-memory - Today's memory log with caching
 app.get('/api/daily-memory', (req, res) => {
+  const cacheKey = `daily-memory-${new Date().toISOString().split('T')[0]}`;
+  const cached = cache.get(cacheKey);
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   const today = new Date();
   const dateStr = today.toISOString().split('T')[0];
   const dailyPath = join(WORKSPACE, 'memory', `${dateStr}.md`);
   const content = readFile(dailyPath);
   
-  res.json({
+  const result = {
     date: dateStr,
     content: content || '',
     exists: !!content,
     path: dailyPath,
-  });
+  };
+
+  cache.set(cacheKey, result);
+  res.json(result);
 });
 
-// GET /api/tips - Tips carousel (from memory or hardcoded)
+// GET /api/tips - Tips carousel with caching
 app.get('/api/tips', (req, res) => {
+  const cached = cache.get('tips');
+  if (cached) {
+    return res.json(cached);
+  }
+
   // For now, hardcoded tips. Can be extended to read from memory
   const tips = [
     {
@@ -146,6 +181,7 @@ app.get('/api/tips', (req, res) => {
     },
   ];
   
+  cache.set('tips', tips);
   res.json(tips);
 });
 
@@ -180,8 +216,13 @@ app.get('/api/crons', (req, res) => {
   }
 });
 
-// GET /api/tasks - Tasks from HEARTBEAT.md + crons
+// GET /api/tasks - Tasks from HEARTBEAT.md + crons with caching
 app.get('/api/tasks', (req, res) => {
+  const cached = cache.get('tasks');
+  if (cached) {
+    return res.json({ ...cached, cached: true });
+  }
+
   const heartbeatPath = join(WORKSPACE, 'HEARTBEAT.md');
   const heartbeat = readFile(heartbeatPath);
   
@@ -239,31 +280,47 @@ app.get('/api/tasks', (req, res) => {
   // Combine all
   const allTasks = [...tasks, ...crons];
   
-  res.json({
+  const result = {
     tasks: allTasks,
     heartbeatTasks: tasks.length,
     cronTasks: crons.length,
     total: allTasks.length,
-  });
+  };
+
+  cache.set('tasks', result);
+  res.json(result);
 });
 
-// GET /api/goals - Goals from memory
+// GET /api/goals - Goals from memory with caching
 app.get('/api/goals', (req, res) => {
+  const cached = cache.get('goals');
+  if (cached) {
+    return res.json(cached);
+  }
+
   const memoryPath = join(WORKSPACE, 'MEMORY.md');
   const memory = readFile(memoryPath);
   
   // For now, return empty. Can parse from memory sections
   const goals = [];
   
-  res.json({
+  const result = {
     goals,
     source: 'MEMORY.md',
     count: goals.length,
-  });
+  };
+
+  cache.set('goals', result);
+  res.json(result);
 });
 
-// GET /api/skills - Installed skills metadata
+// GET /api/skills - Installed skills metadata with caching
 app.get('/api/skills', (req, res) => {
+  const cached = cache.get('skills');
+  if (cached) {
+    return res.json(cached);
+  }
+
   const skillsDir = join(WORKSPACE, 'skills');
   const skills = [];
   
@@ -289,9 +346,27 @@ app.get('/api/skills', (req, res) => {
     }
   }
   
-  res.json({
+  const result = {
     skills: skills.slice(0, 6), // Top 6
     total: skills.length,
+  };
+
+  cache.set('skills', result);
+  res.json(result);
+});
+
+// GET /api/cache-status - Cache status and stats
+app.get('/api/cache-status', (req, res) => {
+  res.json({
+    cacheSize: cache.cache.size,
+    cachedKeys: Array.from(cache.cache.keys()),
+    ttl: `${cache.ttlSeconds}s`,
+    autoRefreshIntervals: {
+      stats: '30s',
+      tasks: '20s',
+      memory: '45s',
+      skills: '60s',
+    },
   });
 });
 
@@ -303,6 +378,148 @@ app.get('/api/health', (req, res) => {
     workspaceExists: fs.existsSync(WORKSPACE),
   });
 });
+
+// ==================== Cache Auto-Refresh ====================
+
+// Start auto-refresh timers for key endpoints
+const cacheIntervals = [];
+
+// Refresh stats every 30 seconds
+cacheIntervals.push(
+  cache.autoRefresh('stats', async () => {
+    const memoryPath = join(WORKSPACE, 'MEMORY.md');
+    const memory = readFile(memoryPath);
+    const memoryDir = join(WORKSPACE, 'memory');
+    let dailyLogsCount = 0;
+    if (fs.existsSync(memoryDir)) {
+      dailyLogsCount = fs.readdirSync(memoryDir).filter(f => f.endsWith('.md')).length;
+    }
+    const skillsDir = join(WORKSPACE, 'skills');
+    let skillsCount = 0;
+    if (fs.existsSync(skillsDir)) {
+      skillsCount = fs.readdirSync(skillsDir).filter(f => !f.startsWith('.')).length;
+    }
+    return {
+      timestamp: new Date().toISOString(),
+      workspace: WORKSPACE,
+      memorySize: memory ? memory.length : 0,
+      dailyLogs: dailyLogsCount,
+      skills: skillsCount,
+      hasMemory: !!memory,
+      lastMemoryUpdate: memory ? new Date(fs.statSync(memoryPath).mtime).toISOString() : null,
+    };
+  }, 30)
+);
+
+// Refresh tasks every 20 seconds (to catch new crons)
+cacheIntervals.push(
+  cache.autoRefresh('tasks', async () => {
+    const heartbeatPath = join(WORKSPACE, 'HEARTBEAT.md');
+    const heartbeat = readFile(heartbeatPath);
+    const tasks = [];
+    const crons = [];
+    
+    if (heartbeat) {
+      const lines = heartbeat.split('\n');
+      for (const line of lines) {
+        if (line.startsWith('- [ ] ')) {
+          tasks.push({
+            id: `heartbeat-${tasks.length}`,
+            title: line.slice(6).trim(),
+            completed: false,
+            source: 'heartbeat',
+          });
+        } else if (line.startsWith('- [x] ')) {
+          tasks.push({
+            id: `heartbeat-${tasks.length}`,
+            title: line.slice(6).trim(),
+            completed: true,
+            source: 'heartbeat',
+          });
+        }
+      }
+    }
+    
+    try {
+      const output = execSync('clawdbot cron list --json 2>/dev/null', { encoding: 'utf-8' });
+      const parsed = JSON.parse(output);
+      (parsed.jobs || []).forEach(job => {
+        let scheduleStr = 'manual';
+        if (job.schedule?.expr) scheduleStr = job.schedule.expr;
+        else if (job.cron) scheduleStr = job.cron;
+        crons.push({
+          id: job.id || job.jobId,
+          title: job.name || job.text || 'Unnamed cron',
+          schedule: scheduleStr,
+          enabled: job.enabled !== false,
+          source: 'cron',
+        });
+      });
+    } catch (e) {}
+    
+    const allTasks = [...tasks, ...crons];
+    return {
+      tasks: allTasks,
+      heartbeatTasks: tasks.length,
+      cronTasks: crons.length,
+      total: allTasks.length,
+    };
+  }, 20)
+);
+
+// Refresh memory every 45 seconds
+cacheIntervals.push(
+  cache.autoRefresh('memory', async () => {
+    const memoryPath = join(WORKSPACE, 'MEMORY.md');
+    const content = readFile(memoryPath);
+    return {
+      content: content || '',
+      exists: !!content,
+      path: memoryPath,
+    };
+  }, 45)
+);
+
+// Refresh skills every 60 seconds
+cacheIntervals.push(
+  cache.autoRefresh('skills', async () => {
+    const skillsDir = join(WORKSPACE, 'skills');
+    const skills = [];
+    if (fs.existsSync(skillsDir)) {
+      const entries = fs.readdirSync(skillsDir);
+      for (const entry of entries) {
+        if (entry.startsWith('.')) continue;
+        const skillPath = join(skillsDir, entry);
+        const skillMdPath = join(skillPath, 'SKILL.md');
+        if (fs.existsSync(skillMdPath)) {
+          const content = readFile(skillMdPath);
+          const firstLine = content?.split('\n')[0] || '';
+          skills.push({
+            id: entry,
+            name: entry,
+            title: firstLine.replace(/^#+\s*/, ''),
+            path: skillPath,
+          });
+        }
+      }
+    }
+    return {
+      skills: skills.slice(0, 6),
+      total: skills.length,
+    };
+  }, 60)
+);
+
+// Cleanup on exit
+process.on('exit', () => {
+  cacheIntervals.forEach(interval => clearInterval(interval));
+});
+
+console.log('⚡ Cache auto-refresh enabled');
+console.log('  • Stats: 30s');
+console.log('  • Tasks/Crons: 20s');
+console.log('  • Memory: 45s');
+console.log('  • Skills: 60s');
 
 // ==================== Start Server ====================
 
