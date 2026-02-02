@@ -520,35 +520,7 @@ cacheIntervals.push(
   }, 45)
 );
 
-// Refresh skills every 60 seconds
-cacheIntervals.push(
-  cache.autoRefresh('skills', async () => {
-    const skillsDir = join(WORKSPACE, 'skills');
-    const skills = [];
-    if (fs.existsSync(skillsDir)) {
-      const entries = fs.readdirSync(skillsDir);
-      for (const entry of entries) {
-        if (entry.startsWith('.')) continue;
-        const skillPath = join(skillsDir, entry);
-        const skillMdPath = join(skillPath, 'SKILL.md');
-        if (fs.existsSync(skillMdPath)) {
-          const content = readFile(skillMdPath);
-          const firstLine = content?.split('\n')[0] || '';
-          skills.push({
-            id: entry,
-            name: entry,
-            title: firstLine.replace(/^#+\s*/, ''),
-            path: skillPath,
-          });
-        }
-      }
-    }
-    return {
-      skills: skills.slice(0, 6),
-      total: skills.length,
-    };
-  }, 60)
-);
+// Skills auto-refresh is handled by the /api/skills endpoint (no separate cache refresh needed)
 
 // Cleanup on exit
 process.on('exit', () => {
