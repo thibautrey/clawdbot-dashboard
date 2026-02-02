@@ -25,6 +25,8 @@ app.use(express.json());
 
 // ==================== Utilities ====================
 
+// ==================== Utilities ====================
+
 function readFile(path) {
   try {
     return fs.readFileSync(path, 'utf-8');
@@ -57,6 +59,31 @@ function parseMarkdown(content) {
   }
   
   return data;
+}
+
+// Parse YAML frontmatter from markdown
+function parseFrontmatter(content) {
+  if (!content) return null;
+  
+  const lines = content.split('\n');
+  
+  if (lines[0] !== '---') return null;
+  
+  let endIdx = 1;
+  while (endIdx < lines.length && lines[endIdx] !== '---') {
+    endIdx++;
+  }
+  
+  if (endIdx >= lines.length) return null;
+  
+  const frontmatterStr = lines.slice(1, endIdx).join('\n');
+  
+  try {
+    const data = YAML.load(frontmatterStr);
+    return data || null;
+  } catch (e) {
+    return null;
+  }
 }
 
 // ==================== API Routes ====================
@@ -314,7 +341,7 @@ app.get('/api/goals', (req, res) => {
   res.json(result);
 });
 
-// GET /api/skills - Installed skills metadata with caching
+// GET /api/skills - Installed skills metadata with full details
 app.get('/api/skills', (req, res) => {
   const cached = cache.get('skills');
   if (cached) {
@@ -325,7 +352,7 @@ app.get('/api/skills', (req, res) => {
   const skills = [];
   
   if (fs.existsSync(skillsDir)) {
-    const entries = fs.readdirSync(skillsDir);
+    const entries = fs.readdirSync(skillsDir).sort();
     for (const entry of entries) {
       if (entry.startsWith('.')) continue;
       
@@ -334,20 +361,33 @@ app.get('/api/skills', (req, res) => {
       
       if (fs.existsSync(skillMdPath)) {
         const content = readFile(skillMdPath);
-        const firstLine = content?.split('\n')[0] || '';
         
-        skills.push({
-          id: entry,
-          name: entry,
-          title: firstLine.replace(/^#+\s*/, ''),
-          path: skillPath,
-        });
+        let metadata = parseFrontmatter(content);
+        
+        if (metadata && metadata.name) {
+          skills.push({
+            id: entry,
+            name: metadata.name,
+            description: metadata.description || 'No description',
+            category: metadata.category || 'other',
+            path: skillPath,
+          });
+        } else {
+          // Fallback if no metadata
+          skills.push({
+            id: entry,
+            name: entry,
+            description: 'No description available',
+            category: 'other',
+            path: skillPath,
+          });
+        }
       }
     }
   }
   
   const result = {
-    skills: skills.slice(0, 6), // Top 6
+    skills: skills,
     total: skills.length,
   };
 

@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react'
-import { Brain, CheckSquare, Home, Settings, Zap, BarChart3 } from 'lucide-react'
+import { Brain, CheckSquare, Home, Zap, BarChart3, Package } from 'lucide-react'
 import { Dashboard } from './pages/Dashboard'
 import { Tasks } from './pages/Tasks'
 import { Goals } from './pages/Goals'
 import { Memory } from './pages/Memory'
 import { Analytics } from './pages/Analytics'
+import { Skills } from './pages/Skills'
 
-type Tab = 'dashboard' | 'tasks' | 'goals' | 'memory' | 'analytics'
+type Tab = 'dashboard' | 'tasks' | 'goals' | 'memory' | 'analytics' | 'skills'
 
 function App() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard')
@@ -22,7 +23,8 @@ function App() {
 
   const navItems = [
     { id: 'dashboard' as Tab, label: 'Dashboard', icon: Home },
-    { id: 'analytics' as Tab, label: 'Analytics', icon: BarChart3, badge: 'NEW' },
+    { id: 'analytics' as Tab, label: 'Analytics', icon: BarChart3 },
+    { id: 'skills' as Tab, label: 'Skills', icon: Package },
     { id: 'tasks' as Tab, label: 'Tasks', icon: CheckSquare },
     { id: 'goals' as Tab, label: 'Goals', icon: Zap },
     { id: 'memory' as Tab, label: 'Memory', icon: Brain },
@@ -60,11 +62,6 @@ function App() {
               >
                 <item.icon className="w-5 h-5 flex-shrink-0" />
                 <span className="text-sm flex-1 text-left">{item.label}</span>
-                {item.badge && (
-                  <span className="text-xs bg-blue-500 text-white px-2 py-0.5 rounded-full">
-                    {item.badge}
-                  </span>
-                )}
               </button>
             ))}
           </nav>
@@ -88,6 +85,7 @@ function App() {
         <div className="ml-64 w-full p-8 overflow-y-auto">
           {activeTab === 'dashboard' && <Dashboard />}
           {activeTab === 'analytics' && <Analytics />}
+          {activeTab === 'skills' && <Skills />}
           {activeTab === 'tasks' && <Tasks />}
           {activeTab === 'goals' && <Goals />}
           {activeTab === 'memory' && <Memory />}
