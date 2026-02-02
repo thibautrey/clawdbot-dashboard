@@ -5,6 +5,7 @@ import { dirname, join } from 'path';
 import fs from 'fs';
 import YAML from 'js-yaml';
 import net from 'net';
+import { execSync } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -148,41 +149,101 @@ app.get('/api/tips', (req, res) => {
   res.json(tips);
 });
 
-// GET /api/tasks - Tasks from HEARTBEAT.md or task files
+// GET /api/crons - Cron jobs from Clawdbot
+app.get('/api/crons', (req, res) => {
+  try {
+    const output = execSync('clawdbot cron list --json 2>/dev/null', { encoding: 'utf-8' });
+    const parsed = JSON.parse(output);
+    
+    const crons = (parsed.jobs || []).map(job => ({
+      id: job.id || job.jobId,
+      name: job.name || job.text || 'Unnamed',
+      schedule: job.schedule || job.cron || 'manual',
+      lastRun: job.lastRun || job.updatedAt,
+      nextRun: job.nextRun,
+      enabled: job.enabled !== false,
+    }));
+    
+    res.json({
+      crons,
+      source: 'clawdbot cron list',
+      count: crons.length,
+    });
+  } catch (e) {
+    // If clawdbot CLI not available, return empty
+    res.json({
+      crons: [],
+      source: 'clawdbot cron list',
+      count: 0,
+      error: 'Could not read crons',
+    });
+  }
+});
+
+// GET /api/tasks - Tasks from HEARTBEAT.md + crons
 app.get('/api/tasks', (req, res) => {
   const heartbeatPath = join(WORKSPACE, 'HEARTBEAT.md');
   const heartbeat = readFile(heartbeatPath);
   
   const tasks = [];
+  const crons = [];
+  
+  // Parse heartbeat tasks
   if (heartbeat) {
-    // Extract checklist items from HEARTBEAT.md
     const lines = heartbeat.split('\n');
-    let inChecklist = false;
     
     for (const line of lines) {
-      if (line.includes('checklist') || line.startsWith('- ')) {
-        inChecklist = true;
-        if (line.startsWith('- [ ] ')) {
-          tasks.push({
-            id: line,
-            title: line.slice(6).trim(),
-            completed: false,
-          });
-        } else if (line.startsWith('- [x] ')) {
-          tasks.push({
-            id: line,
-            title: line.slice(6).trim(),
-            completed: true,
-          });
-        }
+      if (line.startsWith('- [ ] ')) {
+        tasks.push({
+          id: `heartbeat-${tasks.length}`,
+          title: line.slice(6).trim(),
+          completed: false,
+          source: 'heartbeat',
+        });
+      } else if (line.startsWith('- [x] ')) {
+        tasks.push({
+          id: `heartbeat-${tasks.length}`,
+          title: line.slice(6).trim(),
+          completed: true,
+          source: 'heartbeat',
+        });
       }
     }
   }
   
+  // Parse cron jobs
+  try {
+    const output = execSync('clawdbot cron list --json 2>/dev/null', { encoding: 'utf-8' });
+    const parsed = JSON.parse(output);
+    
+    (parsed.jobs || []).forEach(job => {
+      let scheduleStr = 'manual';
+      if (job.schedule?.expr) {
+        scheduleStr = job.schedule.expr;
+      } else if (job.cron) {
+        scheduleStr = job.cron;
+      }
+      
+      crons.push({
+        id: job.id || job.jobId,
+        title: job.name || job.text || 'Unnamed cron',
+        schedule: scheduleStr,
+        enabled: job.enabled !== false,
+        source: 'cron',
+      });
+    });
+  } catch (e) {
+    // Silently fail if clawdbot CLI not available
+  }
+  
+  // Combine all
+  const allTasks = [...tasks, ...crons];
+  
   res.json({
-    tasks,
-    source: 'HEARTBEAT.md',
-    count: tasks.length,
+    tasks: allTasks,
+    heartbeatTasks: tasks.length,
+    cronTasks: crons.length,
+    total: allTasks.length,
   });
 });
 
